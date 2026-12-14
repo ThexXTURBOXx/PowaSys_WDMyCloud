@@ -1,7 +1,0 @@
-{
-    "name":    "files",
-    "label":   "copyparty",
-    "target":  "http://127.0.0.1:3923",
-    "uploads": true,
-    "stream":  true
-}

@@ -1,6 +1,6 @@
-# WD NAS Apps
+# PowaSys for WD My Cloud OS5
 
-This is a repository to provide [apps](https://paul-norman.github.io/WD-NAS-App-Builder/) for the WD NAS machines running OS5 *(FW > 5.27.157 - Debian Bullseye)*. It also provides a base for others to build their own apps and Store repos.
+This repository packages the PowaSys backend for WD My Cloud OS5 NAS devices. The app provides a backend for viewing data from Kaco Powadors.
 
 ## Installation
 

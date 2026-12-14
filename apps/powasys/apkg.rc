@@ -1,0 +1,23 @@
+Package:			powasys
+Version:			2.0.0-1
+Packager:			Nico Mexis
+Email:              info@femtopedia.de
+Homepage:			https://nmexis.me/
+Description:		Backend for the open source PowaSys software to show data about Kaco Powadors.
+Icon:				powasys.png
+AddonShowName:		PowaSys
+AddonIndexPage:		index.php
+AddonUsedPort:		80
+AddonDefaultPort:
+AddonDefaultGroup:
+AddonDefaultUser:
+InstDepend:
+InstConflict:
+StartDepend:
+StartConflict:
+CenterType:			1
+UserControl:		1
+MinFWVer:			5.27.157
+MaxFWVer:
+IndividualFlag:		1
+Hidden:				off
