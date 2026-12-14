@@ -4,8 +4,8 @@
     "summary": "PowaSys backend package for WD My Cloud OS5 NAS devices",
     "homepage": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud",
     "maintainer": "Nico Mexis",
-    "updated": "2026-12-14T14:00:54Z",
-    "base_url": "https://raw.githubusercontent.com/ThexXTURBOXx/PowaSys_WDMyCloud/54d9d2b86a7489264bf90e03bc8cebfb489a9439/",
+    "updated": "2026-12-14T22:13:00Z",
+    "base_url": "https://raw.githubusercontent.com/ThexXTURBOXx/PowaSys_WDMyCloud/ccd461faf2680a3a5af6ef98f2d9f68d00197a4a/",
     "public_key": "ed25519:MCowBQYDK2VwAyEAhCv/s6RbIS1cuOHtEx0FbeJqbrVGyyuaOxIjdXsfT/s=",
     "apps": [
         {
@@ -15,7 +15,7 @@
             "summary": "Backend for the open source PowaSys software to show data about Kaco Powadors",
             "icon": "apps/powasys/web/powasys.png",
             "homepage": "https://nmexis.me/",
-            "sources": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/tree/main/apps/powasys",
+            "sources": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/tree/ccd461faf2680a3a5af6ef98f2d9f68d00197a4a/apps/powasys",
             "release_notes": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/tag/powasys-v2.0.0-1",
             "firmware": {
                 "min": "5.27.157"
@@ -38,12 +38,65 @@
                 {
                     "model": "MyCloudEX2Ultra",
                     "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_MyCloudEX2Ultra.bin",
-                    "size": 23716,
-                    "sha256": "9a3937c5cc0732856657b5f3cf6508a9c86002d3edb960f52e4d9e47bbd848d5"
+                    "size": 23820,
+                    "sha256": "d784aa20376bc3ea6022c7a3791dec83e05339ece22e0ec4d43805a69c409176"
+                },
+                {
+                    "model": "MyCloudPR2100",
+                    "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_MyCloudPR2100.bin",
+                    "size": 23823,
+                    "sha256": "a7b6919847ee24e4146890b1aeab69a1b39eef6154ac16556f1f624f846664a2"
+                },
+                {
+                    "model": "MyCloudPR4100",
+                    "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_MyCloudPR4100.bin",
+                    "size": 23826,
+                    "sha256": "62936c52e7e2e4093cb582750eff12ceb3d4057653d4a28ca4a4e0ff11452a7e"
+                },
+                {
+                    "model": "WDCloud",
+                    "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_WDCloud.bin",
+                    "size": 23821,
+                    "sha256": "316a4b2d4ffceab6ea6f29c54b454a8a0533bc3af8eeee777f2b4f1d721f83cb"
+                },
+                {
+                    "model": "WDMyCloud",
+                    "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_WDMyCloud.bin",
+                    "size": 23820,
+                    "sha256": "458d8515993b73e0a5b0dba4c53d31011b6bb8fb7c63fd3a59b98689a8754408"
+                },
+                {
+                    "model": "WDMyCloudDL2100",
+                    "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_WDMyCloudDL2100.bin",
+                    "size": 23820,
+                    "sha256": "98504b40f15135461a5157fecd450deaded5b71c60a11e2c4df6d8050432379d"
+                },
+                {
+                    "model": "WDMyCloudDL4100",
+                    "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_WDMyCloudDL4100.bin",
+                    "size": 23826,
+                    "sha256": "26ab5999eb1821637e78c5665b0107a230f7f8773b67595d37184e67d3930a0c"
+                },
+                {
+                    "model": "WDMyCloudEX2100",
+                    "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_WDMyCloudEX2100.bin",
+                    "size": 23822,
+                    "sha256": "a624ef6873fcedd2421e00287b6716b7f1e3a9e3805b43498d5faaea3d009d92"
+                },
+                {
+                    "model": "WDMyCloudEX4100",
+                    "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_WDMyCloudEX4100.bin",
+                    "size": 23821,
+                    "sha256": "54c57018d8975fcfd9d7bd0a39fb04ba5473c209192a785b7b52d0036774eca3"
+                },
+                {
+                    "model": "WDMyCloudMirror",
+                    "url": "https://github.com/ThexXTURBOXx/PowaSys_WDMyCloud/releases/download/powasys-v2.0.0-1/powasys_2.0.0-1_WDMyCloudMirror.bin",
+                    "size": 23820,
+                    "sha256": "f9e5b76304dec27c1114d2c87e54d14671f128dad05edf44a7c5860f9322adbd"
                 }
             ]
         }
     ],
-    "recipes": [
-    ]
+    "recipes": []
 }
