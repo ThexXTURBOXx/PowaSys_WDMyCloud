@@ -35,7 +35,7 @@ S=$(get settings)
     && [ "$(echo "$S" | j '$d["powas"][0]["id"]')" = 1 ] \
     && pass 'settings API returns the fresh defaults without a password' || fail "settings: $S"
 
-for endpoint in get powas 24h interval; do
+for endpoint in get powas 24h interval insert; do
     [ "$(code "$PAGE/$endpoint/")" = 401 ] \
         && pass "$endpoint API refuses access without a token" || fail "$endpoint API was not protected"
 done
@@ -48,6 +48,7 @@ API_TOKEN=$(echo "$R" | php -r '$d=json_decode(stream_get_contents(STDIN), true)
     && [ "$(echo "$(get settings)" | j 'isset($d["apiTokens"][0]["hash"]) || isset($d["token"])')" = false ] \
     && [ "$(code -H 'Authorization: Bearer invalid' "$PAGE/powas/")" = 401 ] \
     && [ "$(code -H "Authorization: Bearer $API_TOKEN" "$PAGE/powas/")" = 200 ] \
+    && [ "$(code -H "Authorization: Bearer $API_TOKEN" -H 'Content-Type: application/json' -X POST -d '{}' "$PAGE/insert/")" = 403 ] \
     && pass 'generated tokens are shown once, stored as hashes, and authorize API access' || fail "create token: $R"
 
 php -r '$s=require $argv[1]; unset($s["apiTokens"][0]["allowWrites"]); file_put_contents($argv[1], "<?php\nreturn ".var_export($s, true).";\n");' "$D/config.local.php"
@@ -56,11 +57,28 @@ php -r '$s=require $argv[1]; unset($s["apiTokens"][0]["allowWrites"]); file_put_
 
 R=$(post create-token -d label=write-enabled -d allowWrites=1)
 WRITE_TOKEN=$(echo "$R" | php -r '$d=json_decode(stream_get_contents(STDIN), true); echo $d["token"] ?? "";')
+WRITE_GET_STATUS=$(code -H "Authorization: Bearer $WRITE_TOKEN" "$PAGE/insert/")
+WRITE_BAD_JSON_STATUS=$(code -H "Authorization: Bearer $WRITE_TOKEN" -H 'Content-Type: application/json' -X POST -d '{' "$PAGE/insert/")
+WRITE_BAD_ID_RESPONSE=$(curl -s -w '\n%{http_code}' -H "Authorization: Bearer $WRITE_TOKEN" -H 'Content-Type: application/json' -X POST -d '{"time":"2026-01-01 00:00:00","powadorId":999,"state":"ready","genVoltage":1,"genCurrent":1,"genPower":1,"netVoltage":1,"netCurrent":1,"netPower":1,"temperature":1}' "$PAGE/insert/")
+WRITE_BAD_ID_STATUS=${WRITE_BAD_ID_RESPONSE##*$'\n'}
+WRITE_OFFSET_RESPONSE=$(curl -s -w '\n%{http_code}' -H "Authorization: Bearer $WRITE_TOKEN" -H 'Content-Type: application/json' -X POST -d '{"offset":3600,"powadorId":999,"state":"ready","genVoltage":1,"genCurrent":1,"genPower":1,"netVoltage":1,"netCurrent":1,"netPower":1,"temperature":1}' "$PAGE/insert/")
+WRITE_OFFSET_STATUS=${WRITE_OFFSET_RESPONSE##*$'\n'}
+WRITE_BOTH_TIME_STATUS=$(code -H "Authorization: Bearer $WRITE_TOKEN" -H 'Content-Type: application/json' -X POST -d '{"time":"2026-01-01 00:00:00","offset":3600,"powadorId":1,"state":"ready","genVoltage":1,"genCurrent":1,"genPower":1,"netVoltage":1,"netCurrent":1,"netPower":1,"temperature":1}' "$PAGE/insert/")
+WRITE_NEGATIVE_OFFSET_STATUS=$(code -H "Authorization: Bearer $WRITE_TOKEN" -H 'Content-Type: application/json' -X POST -d '{"offset":-1,"powadorId":1,"state":"ready","genVoltage":1,"genCurrent":1,"genPower":1,"netVoltage":1,"netCurrent":1,"netPower":1,"temperature":1}' "$PAGE/insert/")
+READONLY_WRITE_RESULT=$(php -r '$_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["HTTP_AUTHORIZATION"]="Bearer ".$argv[2]; require $argv[1]; powasys_require_api_token(true); echo "allowed";' "$P/powasys/web/api_auth.php" "$API_TOKEN")
+WRITE_ALLOWED_RESULT=$(php -r '$_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["HTTP_AUTHORIZATION"]="Bearer ".$argv[2]; require $argv[1]; powasys_require_api_token(true); echo "allowed";' "$P/powasys/web/api_auth.php" "$WRITE_TOKEN")
 [ "$(echo "$R" | j '$d["ok"]')" = true ] \
     && php -r '$s=require $argv[1]; exit(count($s["apiTokens"]) === 2 && $s["apiTokens"][1]["allowWrites"] === true ? 0 : 1);' "$D/config.local.php" \
-    && [ "$(php -r '$_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["HTTP_AUTHORIZATION"]="Bearer ".$argv[2]; require $argv[1]; powasys_require_api_token(true); echo "allowed";' "$P/powasys/web/api_auth.php" "$API_TOKEN")" = '{"error":"This token does not allow write access."}' ] \
-    && [ "$(php -r '$_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["HTTP_AUTHORIZATION"]="Bearer ".$argv[2]; require $argv[1]; powasys_require_api_token(true); echo "allowed";' "$P/powasys/web/api_auth.php" "$WRITE_TOKEN")" = 'allowed' ] \
-    && pass 'write access is independently configurable and enforced by the token guard' || fail "write permission: $R"
+    && [ "$WRITE_GET_STATUS" = 405 ] \
+    && [ "$WRITE_BAD_JSON_STATUS" = 400 ] \
+    && [ "$WRITE_BAD_ID_STATUS" = 400 ] \
+    && [ "$WRITE_OFFSET_STATUS" = 400 ] \
+    && [ "${WRITE_OFFSET_RESPONSE%$'\n'*}" = '{"error":"powadorId must identify a configured Powador."}' ] \
+    && [ "$WRITE_BOTH_TIME_STATUS" = 400 ] \
+    && [ "$WRITE_NEGATIVE_OFFSET_STATUS" = 400 ] \
+    && [ "$READONLY_WRITE_RESULT" = '{"error":"This token does not allow write access."}' ] \
+    && [ "$WRITE_ALLOWED_RESULT" = 'allowed' ] \
+    && pass 'write access is independently configurable and enforced by the token guard' || fail "insert: HTTP $WRITE_GET_STATUS/$WRITE_BAD_JSON_STATUS/$WRITE_BAD_ID_STATUS/$WRITE_OFFSET_STATUS/$WRITE_BOTH_TIME_STATUS/$WRITE_NEGATIVE_OFFSET_STATUS; offset response ${WRITE_OFFSET_RESPONSE%$'\n'*}; guard $READONLY_WRITE_RESULT/$WRITE_ALLOWED_RESULT"
 
 save_settings() {
     password=$1
