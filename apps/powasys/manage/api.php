@@ -10,6 +10,31 @@ $config_file = $data_path.'/config.local.php';
 
 require_once $app_path.'/web/config.php';
 
+function powasys_write_settings(string $config_file, array $settings): void
+{
+    $contents = "<?php\nreturn ".var_export($settings, true).";\n";
+
+    if (!manage_write_file($config_file, $contents) || !chmod($config_file, 0600)) {
+        manage_fail(500, 'PowaSys could not securely save the settings file.');
+    }
+
+    if (function_exists('opcache_invalidate')) {
+        opcache_invalidate($config_file, true);
+    }
+}
+
+function powasys_token_list(array $tokens): array
+{
+    $publicTokens = [];
+
+    foreach ($tokens as $token) {
+        $publicTokens[] = ['id' => $token['id'], 'label' => $token['label']];
+        $publicTokens[count($publicTokens) - 1]['allowWrites'] = $token['allowWrites'];
+    }
+
+    return $publicTokens;
+}
+
 $action = isset($_GET['action']) ? $_GET['action'] : 'settings';
 
 if ($action === 'status') {
@@ -64,10 +89,75 @@ if ($action === 'settings') {
         'mysqlData'    => $settings['mysqlData'],
         'hasMysqlPass' => $settings['mysqlPass'] !== '',
         'powas'        => $settings['powas'],
+        'apiTokens'    => powasys_token_list($settings['apiTokens']),
     ]);
 }
 
 manage_require_action('powasys');
+
+if ($action === 'create-token') {
+    $label = isset($_POST['label']) && is_string($_POST['label']) ? trim($_POST['label']) : '';
+    $token = isset($_POST['token']) && is_string($_POST['token']) ? $_POST['token'] : '';
+    $allowWrites = $_POST['allowWrites'] ?? '0';
+
+    if ($label === '' || strlen($label) > 80) {
+        manage_fail(400, 'A token label of 1 to 80 characters is required.');
+    }
+    if (!is_string($allowWrites) || !in_array($allowWrites, ['0', '1'], true)) {
+        manage_fail(400, 'The token write permission was invalid.');
+    }
+
+    if ($token === '') {
+        $token = bin2hex(random_bytes(32));
+    } elseif (!preg_match('/\A[A-Za-z0-9._~-]{16,255}\z/', $token)) {
+        manage_fail(400, 'Custom tokens must be 16 to 255 letters, numbers, dots, underscores, tildes, or hyphens.');
+    }
+
+    $hash = hash('sha256', $token);
+
+    foreach ($settings['apiTokens'] as $savedToken) {
+        if (hash_equals($savedToken['hash'], $hash)) {
+            manage_fail(409, 'That token is already registered.');
+        }
+    }
+
+    $settings['apiTokens'][] = [
+        'id'    => bin2hex(random_bytes(16)),
+        'label' => $label,
+        'hash'  => $hash,
+        'allowWrites' => $allowWrites === '1',
+    ];
+    powasys_write_settings($config_file, $settings);
+
+    manage_json([
+        'apiTokens' => powasys_token_list($settings['apiTokens']),
+        'token'     => $token,
+    ]);
+}
+
+if ($action === 'revoke-token') {
+    $id = isset($_POST['id']) && is_string($_POST['id']) ? $_POST['id'] : '';
+
+    if (!preg_match('/\A[a-f0-9]{32}\z/', $id)) {
+        manage_fail(400, 'A valid token ID is required.');
+    }
+
+    $tokens = array_values(array_filter(
+        $settings['apiTokens'],
+        static function (array $token) use ($id): bool {
+            return !hash_equals($token['id'], $id);
+        }
+    ));
+
+    if (count($tokens) === count($settings['apiTokens'])) {
+        manage_fail(404, 'That token was not found.');
+    }
+
+    $settings['apiTokens'] = $tokens;
+    powasys_write_settings($config_file, $settings);
+
+    manage_json(['apiTokens' => powasys_token_list($settings['apiTokens'])]);
+}
 
 if ($action === 'save') {
     $values = [];
@@ -135,16 +225,9 @@ if ($action === 'save') {
         'mysqlPass' => $values['mysqlPass'],
         'mysqlData' => $values['mysqlData'],
         'powas'     => $powas,
+        'apiTokens' => $settings['apiTokens'],
     ];
-    $contents = "<?php\nreturn ".var_export($settings, true).";\n";
-
-    if (!manage_write_file($config_file, $contents) || !chmod($config_file, 0600)) {
-        manage_fail(500, 'PowaSys could not securely save the settings file.');
-    }
-
-    if (function_exists('opcache_invalidate')) {
-        opcache_invalidate($config_file, true);
-    }
+    powasys_write_settings($config_file, $settings);
 
     manage_json([
         'mysqlHost'    => $settings['mysqlHost'],
@@ -152,6 +235,7 @@ if ($action === 'save') {
         'mysqlData'    => $settings['mysqlData'],
         'hasMysqlPass' => $settings['mysqlPass'] !== '',
         'powas'        => $settings['powas'],
+        'apiTokens'    => powasys_token_list($settings['apiTokens']),
     ]);
 }
 

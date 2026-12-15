@@ -1,5 +1,6 @@
 Header set Access-Control-Allow-Origin "*"
-Header set Access-Control-Allow-Headers "origin, x-requested-with, content-type"
+Header set Access-Control-Allow-Headers "origin, x-requested-with, content-type, authorization"
 Header set Access-Control-Allow-Methods "PUT, GET, POST, DELETE, OPTIONS"
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
 DirectorySlash Off
 Options -Indexes

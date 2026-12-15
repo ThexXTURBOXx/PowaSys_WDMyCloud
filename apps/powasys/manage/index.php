@@ -64,6 +64,30 @@ header('Cache-Control: no-store');
         </fieldset>
 
         <button type="submit" data-ps-action="save">Save settings</button>
+        <p data-ps="message" role="status"></p>
+    </form>
+
+    <form data-ps="token-form">
+        <fieldset>
+            <legend>API access tokens</legend>
+            <p>Every public API endpoint requires an Authorization: Bearer token. Tokens are stored as hashes and cannot be viewed again after creation.</p>
+            <div data-ps="tokens"></div>
+            <label>Token label
+                <input type="text" data-ps="token-label" maxlength="80" required>
+            </label>
+            <label>Custom token (optional; leave blank to generate one)
+                <input type="password" data-ps="token-value" maxlength="255" pattern="[A-Za-z0-9._~-]{16,255}" autocomplete="new-password">
+            </label>
+            <p>Custom tokens must be 16-255 letters, numbers, dots, underscores, tildes, or hyphens.</p>
+            <label><input type="checkbox" data-ps="token-allow-writes"> Allow writes</label>
+            <button type="submit" data-ps-action="create-token">Create token</button>
+            <p data-ps="token-message" role="status"></p>
+            <div data-ps="token-once" hidden>
+                <label>Copy this token now; it will not be shown again.
+                    <input type="text" data-ps="new-token" readonly autocomplete="off">
+                </label>
+            </div>
+        </fieldset>
     </form>
 
     <template id="powasys-powador-template">
@@ -80,7 +104,6 @@ header('Cache-Control: no-store');
             <button type="button" data-pw-remove>Remove</button>
         </div>
     </template>
-    <p data-ps="message" role="status"></p>
 
     <style>
         #powasys-manage fieldset { border: 1px solid #bbb; box-sizing: border-box; height: auto; margin: 1rem 0; min-width: 0; padding: 1rem; width: 100%; }
@@ -89,6 +112,7 @@ header('Cache-Control: no-store');
         #powasys-manage input[type="text"], #powasys-manage input[type="password"], #powasys-manage input[type="number"] { width: 100%; }
         #powasys-manage .pw-row { align-items: end; border-top: 1px solid #ddd; display: grid; gap: .75rem; grid-template-columns: 1fr 2fr 7rem auto; padding: .75rem 0; }
         #powasys-manage .pw-row label { margin: 0; }
+        #powasys-manage .api-token-row { align-items: center; border-top: 1px solid #ddd; display: flex; justify-content: space-between; padding: .5rem 0; }
         #powasys-manage button { cursor: pointer; font: inherit; margin: .5rem .5rem .5rem 0; padding: .5rem .8rem; }
         @media (max-width: 600px) { #powasys-manage .pw-row { grid-template-columns: 1fr 1fr; } }
     </style>
@@ -99,6 +123,8 @@ header('Cache-Control: no-store');
 
         let form      = part('form');
         let powadors  = part('powadors');
+        let tokenForm = part('token-form');
+        let tokens    = part('tokens');
         let template  = document.getElementById('powasys-powador-template');
 
         function addPowador(powador) {
@@ -116,6 +142,35 @@ header('Cache-Control: no-store');
             part('password-status').textContent = response.hasMysqlPass ? 'A password is saved.' : 'No password is set.';
             powadors.replaceChildren();
             response.powas.forEach(addPowador);
+            renderTokens(response.apiTokens);
+        }
+
+        function renderTokens(apiTokens) {
+            tokens.replaceChildren();
+
+            if (apiTokens.length === 0) {
+                let empty = document.createElement('p');
+                empty.textContent = 'No tokens exist. Public API access is disabled until one is created.';
+                tokens.appendChild(empty);
+
+                return;
+            }
+
+            apiTokens.forEach(function (apiToken) {
+                let row = document.createElement('div');
+                let label = document.createElement('span');
+                let permission = document.createElement('span');
+                let revoke = document.createElement('button');
+
+                row.className = 'api-token-row';
+                label.textContent = apiToken.label;
+                permission.textContent = apiToken.allowWrites ? 'Read/write' : 'Read-only';
+                revoke.type = 'button';
+                revoke.textContent = 'Revoke';
+                revoke.dataset.tokenId = apiToken.id;
+                row.append(label, permission, revoke);
+                tokens.appendChild(row);
+            });
         }
 
         function setStatus(name, text, good) {
@@ -194,6 +249,69 @@ header('Cache-Control: no-store');
             }).finally(function () {
                 button('save').disabled = false;
             });
+        });
+
+        tokenForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            button('create-token').disabled = true;
+
+            call('create-token', {
+                label:       part('token-label').value,
+                token:       part('token-value').value,
+                allowWrites: part('token-allow-writes').checked ? '1' : '0'
+            }).then(function (response) {
+                if (!response.ok) {
+                    say(response.error, false, 'token-message');
+
+                    return;
+                }
+
+                renderTokens(response.apiTokens);
+                part('token-label').value = '';
+                part('token-value').value = '';
+                part('token-allow-writes').checked = false;
+                part('new-token').value = response.token;
+                part('token-once').hidden = false;
+                say('Token created. Copy it now; it cannot be retrieved later.', true, 'token-message');
+            }).catch(function () {
+                say('The API token could not be created.', false, 'token-message');
+            }).finally(function () {
+                button('create-token').disabled = false;
+            });
+        });
+
+        tokens.addEventListener('click', function (event) {
+            let revoke = event.target.closest('[data-token-id]');
+
+            if (!revoke || !tokens.contains(revoke)) {
+                return;
+            }
+
+            revoke.disabled = true;
+            call('revoke-token', { id: revoke.dataset.tokenId }).then(function (response) {
+                if (!response.ok) {
+                    say(response.error, false, 'token-message');
+
+                    return;
+                }
+
+                renderTokens(response.apiTokens);
+                part('new-token').value = '';
+                part('token-once').hidden = true;
+                say('Token revoked.', true, 'token-message');
+            }).catch(function () {
+                say('The API token could not be revoked.', false, 'token-message');
+            });
+        });
+
+        call('settings').then(function (response) {
+            if (response.ok) {
+                renderTokens(response.apiTokens);
+            } else {
+                say(response.error, false, 'token-message');
+            }
+        }).catch(function () {
+            say('The API token list could not be loaded.', false, 'token-message');
         });
 
         refreshStatus();

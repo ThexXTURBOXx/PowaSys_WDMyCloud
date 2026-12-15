@@ -8,6 +8,8 @@ Open **Apps → PowaSys** in the NAS dashboard to set the MySQL connection and t
 
 The configuration page and its JSON API are restricted to NAS administrators by the shared management helpers. The public PHP endpoints are served from `/powasys/`; the Nginx app can publish that path using `nginx.json`.
 
+All public API endpoints require an `Authorization: Bearer <token>` header. Create a custom token or generate one in the PowaSys configuration panel, then copy it when shown: it is stored as a SHA-256 hash and cannot be retrieved later. Revoke tokens from the same panel. Each token can be read-only or allow writes; write handlers can require the latter with `powasys_require_api_token(true)`. Existing endpoints remain read-only.
+
 `init.sh` creates the private settings directory, restores the web links and permissions at boot, and keeps settings across upgrades and removals. There is no background process to start or stop.
 
 The shared package test checks lifecycle behavior; `tests/common/run.sh powasys --php both` also tests configuration, validation, and password handling.

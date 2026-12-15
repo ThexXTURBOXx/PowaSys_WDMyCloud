@@ -1,6 +1,7 @@
 <?php
 
-require_once('../config.php');
+require_once('../api_auth.php');
+powasys_require_api_token();
 require_once('../statements.php');
 
 class DataEntries

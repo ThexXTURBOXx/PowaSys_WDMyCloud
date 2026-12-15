@@ -1,5 +1,6 @@
 <?php
-require_once('../config.php');
+require_once('../api_auth.php');
+powasys_require_api_token();
 
 //open connection to mysql db
 $connection = mysqli_connect($mysqlHost, $mysqlName, $mysqlPass, $mysqlData) or die("Error " . mysqli_error($connection));

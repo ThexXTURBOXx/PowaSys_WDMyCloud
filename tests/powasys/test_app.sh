@@ -35,6 +35,33 @@ S=$(get settings)
     && [ "$(echo "$S" | j '$d["powas"][0]["id"]')" = 1 ] \
     && pass 'settings API returns the fresh defaults without a password' || fail "settings: $S"
 
+for endpoint in get powas 24h interval; do
+    [ "$(code "$PAGE/$endpoint/")" = 401 ] \
+        && pass "$endpoint API refuses access without a token" || fail "$endpoint API was not protected"
+done
+
+R=$(post create-token -d label=integration-test)
+API_TOKEN=$(echo "$R" | php -r '$d=json_decode(stream_get_contents(STDIN), true); echo $d["token"] ?? "";')
+[ "$(echo "$R" | j '$d["ok"]')" = true ] \
+    && [ "${#API_TOKEN}" = 64 ] \
+    && php -r '$s=require $argv[1]; exit(count($s["apiTokens"]) === 1 && $s["apiTokens"][0]["hash"] === hash("sha256", $argv[2]) && $s["apiTokens"][0]["allowWrites"] === false ? 0 : 1);' "$D/config.local.php" "$API_TOKEN" \
+    && [ "$(echo "$(get settings)" | j 'isset($d["apiTokens"][0]["hash"]) || isset($d["token"])')" = false ] \
+    && [ "$(code -H 'Authorization: Bearer invalid' "$PAGE/powas/")" = 401 ] \
+    && [ "$(code -H "Authorization: Bearer $API_TOKEN" "$PAGE/powas/")" = 200 ] \
+    && pass 'generated tokens are shown once, stored as hashes, and authorize API access' || fail "create token: $R"
+
+php -r '$s=require $argv[1]; unset($s["apiTokens"][0]["allowWrites"]); file_put_contents($argv[1], "<?php\nreturn ".var_export($s, true).";\n");' "$D/config.local.php"
+[ "$(echo "$(get settings)" | j '$d["apiTokens"][0]["allowWrites"]')" = false ] \
+    && pass 'legacy tokens default to read-only permission' || fail 'legacy token permissions were not safely migrated'
+
+R=$(post create-token -d label=write-enabled -d allowWrites=1)
+WRITE_TOKEN=$(echo "$R" | php -r '$d=json_decode(stream_get_contents(STDIN), true); echo $d["token"] ?? "";')
+[ "$(echo "$R" | j '$d["ok"]')" = true ] \
+    && php -r '$s=require $argv[1]; exit(count($s["apiTokens"]) === 2 && $s["apiTokens"][1]["allowWrites"] === true ? 0 : 1);' "$D/config.local.php" \
+    && [ "$(php -r '$_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["HTTP_AUTHORIZATION"]="Bearer ".$argv[2]; require $argv[1]; powasys_require_api_token(true); echo "allowed";' "$P/powasys/web/api_auth.php" "$API_TOKEN")" = '{"error":"This token does not allow write access."}' ] \
+    && [ "$(php -r '$_SERVER["REQUEST_METHOD"]="GET"; $_SERVER["HTTP_AUTHORIZATION"]="Bearer ".$argv[2]; require $argv[1]; powasys_require_api_token(true); echo "allowed";' "$P/powasys/web/api_auth.php" "$WRITE_TOKEN")" = 'allowed' ] \
+    && pass 'write access is independently configurable and enforced by the token guard' || fail "write permission: $R"
+
 save_settings() {
     password=$1
     clear=$2
@@ -59,7 +86,7 @@ R=$(save_settings 'new-secret' '')
     && [ "$(echo "$R" | j '$d["hasMysqlPass"]')" = true ] \
     && [ "$(echo "$R" | j '$d["powas"][1]["id"]')" = 11 ] \
     && [ "$(stat -c '%a' "$D/config.local.php")" = 600 ] \
-    && php -r '$s=require $argv[1]; exit($s["mysqlPass"] === "new-secret" && $s["powas"][1]["id"] === 11 ? 0 : 1);' "$D/config.local.php" \
+    && php -r '$s=require $argv[1]; exit($s["mysqlPass"] === "new-secret" && $s["powas"][1]["id"] === 11 && count($s["apiTokens"]) === 2 ? 0 : 1);' "$D/config.local.php" \
     && pass 'valid database and Powador settings saved securely' || fail "save: $R"
 PAGE_HTML=$(curl -s -H "$CK" "$PAGE/index.php")
 echo "$PAGE_HTML" | grep -q 'data-ps="mysqlHost" value="db.example.test"' \
@@ -76,6 +103,19 @@ R=$(save_settings '' yes)
 [ "$(echo "$R" | j '$d["ok"]')" = true ] \
     && php -r '$s=require $argv[1]; exit($s["mysqlPass"] === "" ? 0 : 1);' "$D/config.local.php" \
     && pass 'explicit clear removes the saved credential' || fail "clear password: $R"
+
+TOKEN_ID=$(echo "$(get settings)" | php -r '$d=json_decode(stream_get_contents(STDIN), true); echo $d["apiTokens"][0]["id"] ?? "";')
+R=$(post revoke-token -d "id=$TOKEN_ID")
+[ "$(echo "$R" | j '$d["ok"]')" = true ] \
+    && [ "$(code -H "Authorization: Bearer $API_TOKEN" "$PAGE/powas/")" = 401 ] \
+    && [ "$(code -H "Authorization: Bearer $WRITE_TOKEN" "$PAGE/powas/")" = 200 ] \
+    && pass 'revoking a token only removes that token access' || fail "revoke token: $R"
+
+WRITE_TOKEN_ID=$(echo "$(get settings)" | php -r '$d=json_decode(stream_get_contents(STDIN), true); echo $d["apiTokens"][0]["id"] ?? "";')
+R=$(post revoke-token -d "id=$WRITE_TOKEN_ID")
+[ "$(echo "$R" | j '$d["ok"]')" = true ] \
+    && [ "$(code -H "Authorization: Bearer $WRITE_TOKEN" "$PAGE/powas/")" = 401 ] \
+    && pass 'revoking the write-enabled token immediately removes access' || fail "revoke write token: $R"
 
 R=$(save_settings 'should-not-save' '' 10)
 [ "$(echo "$R" | j '$d["ok"]')" = false ] \
