@@ -113,7 +113,7 @@ header('Cache-Control: no-store');
         #powasys-manage .pw-row { align-items: end; border-top: 1px solid #ddd; display: grid; gap: .75rem; grid-template-columns: 1fr 2fr 7rem auto; padding: .75rem 0; }
         #powasys-manage .pw-row label { margin: 0; }
         #powasys-manage .api-token-row { align-items: center; border-top: 1px solid #ddd; display: flex; justify-content: space-between; padding: .5rem 0; }
-        #powasys-manage button { cursor: pointer; font: inherit; margin: .5rem .5rem .5rem 0; padding: .5rem .8rem; }
+        /* #powasys-manage button { cursor: pointer; font: inherit; margin: .5rem .5rem .5rem 0; padding: .5rem .8rem; } */
         @media (max-width: 600px) { #powasys-manage .pw-row { grid-template-columns: 1fr 1fr; } }
     </style>
 
